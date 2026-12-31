@@ -10,7 +10,14 @@
 - 官方 SDK 是首个同步 script；firstFrameReady 来自加载首帧，gameReady 来自实际就绪。统一冻结 RAF、定时器、输入、网络与音频，屏蔽网页 visibility 恢复通路。
 - 在 Playables 的 localStorage/indexedDB 为 null 环境运行，先 loadData 成功再 saveData；不使用原平台账号、第三方广告或外部统计服务。
 
-## 验证
+## 大地图邀请（2026-12-31）
+
+- YouTube 版禁用大地图左侧的 Invite。构建脚本只在 JigsawCards 分支中移除 `SideBar.loadAvailable` 的邀请注册和 `InviteIcon` 类（含分享点击、状态刷新）。注册与类定义各匹配一次，残留引用会中止构建。保留其他活动、通用错误提示和存档。回滚时移除该段补丁后重建。
+- 原路径不存在时，脚本只读使用同级 `../gamePopStar/JigsawCards/local-game`。本次 1,954 个源文件全部通过原清单指纹校验，只复制清单内文件。
+- 独立本地浏览器在初始化时设置第 15 关测试进度，未逐关通关。原邀请条件满足，平台仍列出 share 和 invite，实际大地图只显示活动图标。点击邀请原位置未弹出网络错误，右上角设置可打开。截图见 `tools/state/jc-clicked.png`、`tools/state/jc-menu.png`。
+- 下方命令复测通过。官方 MUST 6/6，初始包 5.68 MiB，本地暂停 9/9，拼图拖拽、云档刷新及激励拒奖和授奖通过。无头 Chrome 并发测试启动 7.336 秒，超出 5 秒推荐值，未触发 sendScore。
+
+## 初次接入验证
 
 官方套件 MUST 全 PASS（SDK 顺序、首包、首帧顺序、真实 gameReady、云档），暂停九项全 PASS；原生输入、平台静音、激励拒奖 false / 授奖 true、SDK 云档跨刷新读取均已验证。证据目录 `tools/state/fourth-acceptance/JigsawCards/`，暂停日志 `tools/state/fourth-pause-JigsawCards.log`。
 
