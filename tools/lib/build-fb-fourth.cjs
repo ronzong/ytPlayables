@@ -8,14 +8,30 @@ const GAMES=['HarvestIO','JigsawCards','LumberjackForestEmpire','Mecha','MJBeaut
 const skip=f=>/\.(bak|orig|original|local-orig)([-_.]|$)|~$/.test(f);
 function hash(f){let b=fs.readFileSync(f);if(/\.(js|html|css|json)$/.test(f))b=Buffer.from(b.toString().replace(/\r\n/g,'\n'));return crypto.createHash('sha256').update(b).digest('hex')}
 function storage(s){return s.replace(/(?<![\w.$])localStorage\b(?!\s*:)/g,'window.__ytStorage').replaceAll('window.localStorage','window.__ytStorage').replaceAll('window["localStorage"]','window.__ytStorage')}
-function build(id,zip=false){if(!GAMES.includes(id))throw Error('未知游戏');let src=path.join(SOURCE,id,'local-game'),out=path.join(ROOT,'build',id+'-yt');let manifest=require('../manifests/fb-fourth-sources.json')[id];for(let [f,h]of Object.entries(manifest))if(hash(path.join(src,f))!==h)throw Error('源版本改变 '+f);
- if(!out.startsWith(path.join(ROOT,'build')+path.sep)||out===src)throw Error('输出越界');fs.rmSync(out,{force:true,recursive:true});fs.cpSync(src,out,{recursive:true,filter:f=>!skip(f)});
+function build(id,zip=false){if(!GAMES.includes(id))throw Error('未知游戏');let src=path.join(SOURCE,id,'local-game'),out=path.join(ROOT,'build',id+'-yt');
+ // JigsawCards 在另一台开发机上位于同级 gamePopStar，沿用相同指纹并只复制清单文件，排除本地备份。
+ if(id==='JigsawCards'&&!fs.existsSync(src))src=path.resolve(ROOT,'../gamePopStar',id,'local-game');
+ let manifest=require('../manifests/fb-fourth-sources.json')[id];for(let [f,h]of Object.entries(manifest))if(hash(path.join(src,f))!==h)throw Error('源版本改变 '+f);
+ if(!out.startsWith(path.join(ROOT,'build')+path.sep)||out===src)throw Error('输出越界');fs.rmSync(out,{force:true,recursive:true});
+ fs.cpSync(src,out,{recursive:true,filter:f=>{
+  if(id!=='JigsawCards')return !skip(f);
+  return fs.statSync(f).isDirectory()||Object.hasOwn(manifest,path.relative(src,f).split(path.sep).join('/'));
+ }});
  function patch(f,a,b,label,n=1){let p=path.join(out,f);fs.writeFileSync(p,R(fs.readFileSync(p,'utf8'),a,b,label,n))}
  let html=fs.readFileSync(path.join(out,'index.html'),'utf8').replace(/\r\n/g,'\n');html=html.replace(/<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*>/gi,'').replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi,'');
  html=R(html,'<head>','<head>\n<script src="https://www.youtube.com/game_api/v1"></script>\n<script src="yt-bridge.js"></script>','SDK 第一脚本',1);
  let parts=['platform/lib/yt-runtime.js','platform/lib/yt-game-helpers.js'];if(id==='LumberjackForestEmpire')parts.push('platform/yandex-yt-bridge.js');parts.push('platform/fourth-batch-yt.js');let bridge='window.__ytGameId='+JSON.stringify(id)+';\n'+parts.map(f=>fs.readFileSync(path.join(ROOT,f),'utf8')).join('\n');new vm.Script(bridge);fs.writeFileSync(path.join(out,'yt-bridge.js'),bridge);
  if(id==='HarvestIO'){patch('game.js','failIfMajorPerformanceCaveat:W.FAIL_IF_MAJOR_PERFORMANCE_CAVEAT','failIfMajorPerformanceCaveat:false','允许真实软件 WebGL 上下文');fs.writeFileSync(path.join(out,'local-crazygames-sdk-v3.js'),'/* 入口已安装 YouTube 平台桥。 */');patch('game.js','{key:"gameReady",value:function(){}}','{key:"gameReady",value:function(){window.__ytPlayables.system.gameReady()}}','原游戏真实就绪');html=R(html,'window.addEventListener("load", () => window.runGame());','window.addEventListener("load", () => __ytCloudReady.then(() => window.runGame()));','云档后启动',1);}
  if(id==='JigsawCards'){
+  // 从侧栏候选列表和类定义中一起移除邀请，避免解锁、刷新或重复进地图时重新绑定分享。
+  const gameFile=path.join(out,'game-v1.501.2-5bfc161d40.js');
+  let game=R(fs.readFileSync(gameFile,'utf8'),'"undefined"!==typeof InviteIcon&&a.push(InviteIcon);','','移除大地图邀请入口',1);
+  const invite=game.match(/const InviteIcon=function\(\)\{[\s\S]*?(?=const OfferIcon=)/g);
+  const markers=['InviteIcon.prototype.onPressed=','cleverapps.SocialManager.share(','InviteIcon.prototype.resetState='];
+  if(invite?.length!==1||!markers.every(key=>invite[0].includes(key)))throw Error('大地图邀请实现已变化');
+  game=R(game,invite[0],'','移除大地图邀请及分享回调',1);
+  if(/\bInviteIcon\b/.test(game))throw Error('大地图邀请仍有引用');
+  fs.writeFileSync(gameFile,game);
   patch('game-v1.501.2-5bfc161d40.js','const cleverapps={config:document.ccConfig||cc.game.config};','const cleverapps={config:document.ccConfig||cc.game.config};window.__ytJigsaw=cleverapps;','提供原场景只读就绪观察入口');
   patch('game-v1.501.2-5bfc161d40.js','cc.game.run(function(){cleverapps.onStart()});','window.__ytJigsawState=function(){return {game:Game.currentGame,component:cleverapps.Scenes.GetSceneComponent(JigSolitaireSceneComponent)}};cc.game.run(function(){cleverapps.onStart()});','提供原拼图只读操作取证入口');
   html=html.replace(/<script\b[^>]*src=["']libs\/firebase-[^"']+["'][^>]*><\/script>/g,'');
