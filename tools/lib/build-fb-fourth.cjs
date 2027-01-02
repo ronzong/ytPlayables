@@ -8,6 +8,36 @@ const GAMES=['HarvestIO','JigsawCards','LumberjackForestEmpire','Mecha','MJBeaut
 const skip=f=>/\.(bak|orig|original|local-orig)([-_.]|$)|~$/.test(f);
 function hash(f){let b=fs.readFileSync(f);if(/\.(js|html|css|json)$/.test(f))b=Buffer.from(b.toString().replace(/\r\n/g,'\n'));return crypto.createHash('sha256').update(b).digest('hex')}
 function storage(s){return s.replace(/(?<![\w.$])localStorage\b(?!\s*:)/g,'window.__ytStorage').replaceAll('window.localStorage','window.__ytStorage').replaceAll('window["localStorage"]','window.__ytStorage')}
+// JigsawCards 的原包为压缩脚本。用相邻声明限定替换区间，兼容源文件的两种换行。
+function disableJigsawSocial(game,patch){
+ function replaceBlock(start,end,replacement){
+  const pos=game.indexOf(start),stop=game.indexOf(end,pos+start.length);
+  if(pos<0||pos!==game.lastIndexOf(start)||stop<0||stop-pos>1024)throw Error('JigsawCards 社交补丁边界变化 '+start);
+  game=R(game,game.slice(pos,stop),replacement,start,1);
+ }
+ // 选择连接器原生的无社交插件，保留 test 平台的用户存档键和 YouTube 广告桥。
+ const connector='connector-v1.501.2-4b8cd52917.js';
+ patch(connector,'_detectPlugin:SocialDetector','_detectPlugin:()=>NoSocial','禁用原平台账号及好友能力');
+ patch(connector,'listShareChannels:function(){return connector._socialManager.listShareChannels()}','listShareChannels:function(){return []}','不提供分享渠道');
+ patch(connector,'shareCallback:function(a,b){connector._socialManager.share(a,b)}','shareCallback:function(a,b){if(b)b(false)}','分享按未完成返回');
+ patch(connector,'requestCallback:function(a,b){connector._socialManager.request(a,b)}','requestCallback:function(a,b){if(b)b(connector.CODE_FAILED)}','禁止原平台好友请求');
+ patch(connector,'canReview:function(){return this.getPlugin().canReview()}','canReview:function(){return false}','禁用原生评价');
+ patch(connector,'requestReviewCallback:function(a){this.getPlugin().requestReview(a)}','requestReviewCallback:function(a){if(a)a(connector.CODE_FAILED)}','评价按未完成返回');
+ patch(connector,'getRateUrl:function(){return Platform.getRateUrl()}','getRateUrl:function(){return undefined}','不提供商店评分地址');
+
+ // 第 26 关的周期登录会加载包内不存在的登录资源。保留正常的资源报错和 SDK 云档。
+ replaceBlock('checkConnection:{type:Placements.FREE_FOCUS,','mergeRateWindow:','');
+ // 跳过结算窗口的分享控件和评分动作，原奖励、关闭及继续回调照常执行。
+ replaceBlock('RateWindow.CanRate=function(){','const RateWindowAction=','RateWindow.CanRate=function(){return false};');
+ replaceBlock('share:function(a,b,c){const d=cleverapps.SocialManager.getShareData(b);','getShareData:function(a)', 'share:function(a,b,c){if(c)c(false)},');
+ game=R(game,'a.shareId&&ShareCheckBoxModel.isAvailable()&&(this.shareCheckBoxModel=new ShareCheckBoxModel(a.shareId,this),this.shareCheckBox=new ShareCheckBox(this.shareCheckBoxModel));','','移除结算分享勾选框',1);
+ game=R(game,'a.loginOrInvite&&(this.loginOrInvite=cleverapps.FBLoginOrInvite());','','移除窗口底部登录邀请',1);
+ // 即使旧档有待处理的好友请求，也不创建入口或发出赠礼。
+ game=R(game,'"undefined"!==typeof FriendsListRequestsToolbarItem&&"match3"!==cleverapps.config.type&&this.addItem(new FriendsListRequestsToolbarItem),','','移除好友赠礼入口',1);
+ game=R(game,'this.addItem(new FriendRequestsToolbarItem),','','移除好友请求入口',2);
+ replaceBlock('levels.FriendRequests.sendGift=function(a){','levels.FriendRequests.RELOAD_INTERVAL=','levels.FriendRequests.sendGift=function(){};');
+ return game;
+}
 function build(id,zip=false){if(!GAMES.includes(id))throw Error('未知游戏');let src=path.join(SOURCE,id,'local-game'),out=path.join(ROOT,'build',id+'-yt');
  // JigsawCards 在另一台开发机上位于同级 gamePopStar，沿用相同指纹并只复制清单文件，排除本地备份。
  if(id==='JigsawCards'&&!fs.existsSync(src))src=path.resolve(ROOT,'../gamePopStar',id,'local-game');
@@ -31,7 +61,7 @@ function build(id,zip=false){if(!GAMES.includes(id))throw Error('未知游戏');
   if(invite?.length!==1||!markers.every(key=>invite[0].includes(key)))throw Error('大地图邀请实现已变化');
   game=R(game,invite[0],'','移除大地图邀请及分享回调',1);
   if(/\bInviteIcon\b/.test(game))throw Error('大地图邀请仍有引用');
-  fs.writeFileSync(gameFile,game);
+  fs.writeFileSync(gameFile,disableJigsawSocial(game,patch));
   patch('game-v1.501.2-5bfc161d40.js','const cleverapps={config:document.ccConfig||cc.game.config};','const cleverapps={config:document.ccConfig||cc.game.config};window.__ytJigsaw=cleverapps;','提供原场景只读就绪观察入口');
   patch('game-v1.501.2-5bfc161d40.js','cc.game.run(function(){cleverapps.onStart()});','window.__ytJigsawState=function(){return {game:Game.currentGame,component:cleverapps.Scenes.GetSceneComponent(JigSolitaireSceneComponent)}};cc.game.run(function(){cleverapps.onStart()});','提供原拼图只读操作取证入口');
   html=html.replace(/<script\b[^>]*src=["']libs\/firebase-[^"']+["'][^>]*><\/script>/g,'');

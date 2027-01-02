@@ -122,6 +122,7 @@
 | `tools/verify-fb-second-yt.cjs <游戏名>` | 第二批官方套件真实输入、云档刷新与广告分支验收 |
 | `tools/verify-fb-third-yt.cjs <游戏名>` | 第三批官方套件真实输入、云档刷新、广告分支和同源子画布暂停验收 |
 | `tools/verify-fb-fourth-yt.cjs <游戏名>` | 第四批真实操作、云档刷新、广告分支；MJBeautySalon 支持 `--layout` 四种视口检查 |
+| `tools/verify-jigsawcards-social.cjs` | JigsawCards 本地关卡回归，检查原平台登录、分享、邀请、评分和第 26 关开局 |
 | `tools/repack-unity-data.py` | Unity 数据包重组；保留全部条目，支持已授权的 RGBA4444 压缩 |
 | `tools/build-dominators-candidate.cjs` | 历史候选命令兼容入口；已统一生成 Dominators 正式压缩版 |
 | `tools/gen-certs.cjs` | 生成本地 https 自签证书（首次跑一次） |

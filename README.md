@@ -46,7 +46,7 @@ YouTube Playables（油管小游戏）SDK 接入与本地测试仓库。
 | GoingBalls3D | `FBIGCrack/GoingBalls3D/local-game` | `build/GoingBalls3D-yt/` | [接入说明](docs/GoingBalls3D接入说明.md) |
 | GrowIntoTheSun | `FBIGCrack/GrowIntoTheSun/local-game` | `build/GrowIntoTheSun-yt/` | [接入说明](docs/GrowIntoTheSun接入说明.md) |
 | HarvestIO | `FBIGCrack/HarvestIO/local-game` | `build/HarvestIO-yt/` | [接入说明](docs/HarvestIO接入说明.md) |
-| JigsawCards | `FBIGCrack/JigsawCards/local-game` 或 `gamePopStar/JigsawCards/local-game` | `build/JigsawCards-yt/` | [接入说明](docs/JigsawCards接入说明.md)（已禁用大地图邀请） |
+| JigsawCards | `FBIGCrack/JigsawCards/local-game` 或 `gamePopStar/JigsawCards/local-game` | `build/JigsawCards-yt/` | [接入说明](docs/JigsawCards接入说明.md)（已禁用原平台登录、分享、邀请与评分） |
 | LumberjackForestEmpire | `FBIGCrack/LumberjackForestEmpire/local-game` | `build/LumberjackForestEmpire-yt/` | [接入说明](docs/LumberjackForestEmpire接入说明.md) |
 | Mecha | `FBIGCrack/Mecha/local-game` | `build/Mecha-yt/` | [接入说明](docs/Mecha接入说明.md) |
 | MJBeautySalon | `FBIGCrack/MJBeautySalon/local-game` | `build/MJBeautySalon-yt/` | [接入说明](docs/MJBeautySalon接入说明.md) |

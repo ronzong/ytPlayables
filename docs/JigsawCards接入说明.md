@@ -10,7 +10,18 @@
 - 官方 SDK 是首个同步 script；firstFrameReady 来自加载首帧，gameReady 来自实际就绪。统一冻结 RAF、定时器、输入、网络与音频，屏蔽网页 visibility 恢复通路。
 - 在 Playables 的 localStorage/indexedDB 为 null 环境运行，先 loadData 成功再 saveData；不使用原平台账号、第三方广告或外部统计服务。
 
-## 大地图邀请（2026-12-31）
+## 禁用原平台社交功能（2026-12-31，当前版本）
+
+仅移除地图 Invite 后，第 26 关起仍会触发原平台每 7 天一次的 `checkConnection`。它会打开登录窗口，加载缺失的 `sign_in_window` 图集和 JSON，随后显示 Error / Reload。此问题与 YouTube 云档无关。
+
+- `tools/lib/build-fb-fourth.cjs` 中的 `disableJigsawSocial` 只用于 JigsawCards。连接器使用自带的 `NoSocial`，保留 test/norest 平台标识和原存档键。分享渠道为空，评价地址为空，主动调用分享、好友请求和评价接口时按原协议返回未完成。
+- 主脚本移除周期登录检查、好友工具栏入口、邀请页脚和奖励分享勾选框，禁用赠礼和 `RateWindow.CanRate`。保留正常结算、奖励、YouTube 广告、云档以及真实资源错误提示。原通用组件和语言资源可能仍有相关文本。
+- 每个补丁核对源指纹和匹配次数，跨行替换以相邻声明为界。回滚本次变更可移除 `disableJigsawSocial` 调用并重新构建，原地图 Invite 补丁独立保留。
+- 启动下方 HTTPS 服务后运行 `node tools/verify-jigsawcards-social.cjs`。测试只在独立浏览器中按章节和关卡设置起始进度，未逐关通关。第 7、12、21、26、27 关均进入地图，未加载登录或评分资源。第 26 关检查接口返回、打开设置并点击进入拼图。截图和日志在 `tools/state/jigsaw-social/`。独立直开时浏览器请求的 favicon.ico 返回 404，不涉及游戏资源。
+- 补充实测使用鼠标拖拽完成前两关及第 26 关。第 26 关结算显示 32 金币和 1 颗星，继续后回到第 27 关地图并弹出正常的 Magic Puzzles 活动。见 `tools/state/jc-play26-end.png`、`tools/state/jc-play26-after410.png`。未逐项验证所有限时奖励。
+- 官方预检 MUST 6/6，首包 5.03 MiB，gameReady 4.697 秒，未触发 sendScore。本地暂停 9/9。官方套件内原生拖拽、音频、云档刷新、激励拒奖及授奖通过。ZIP 含 1,955 个文件，已逐个与构建目录比对。
+
+## 大地图邀请（2026-12-31，首次修复）
 
 - YouTube 版禁用大地图左侧的 Invite。构建脚本只在 JigsawCards 分支中移除 `SideBar.loadAvailable` 的邀请注册和 `InviteIcon` 类（含分享点击、状态刷新）。注册与类定义各匹配一次，残留引用会中止构建。保留其他活动、通用错误提示和存档。回滚时移除该段补丁后重建。
 - 原路径不存在时，脚本只读使用同级 `../gamePopStar/JigsawCards/local-game`。本次 1,954 个源文件全部通过原清单指纹校验，只复制清单内文件。
