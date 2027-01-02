@@ -8,6 +8,18 @@ const GAMES=['HarvestIO','JigsawCards','LumberjackForestEmpire','Mecha','MJBeaut
 const skip=f=>/\.(bak|orig|original|local-orig)([-_.]|$)|~$/.test(f);
 function hash(f){let b=fs.readFileSync(f);if(/\.(js|html|css|json)$/.test(f))b=Buffer.from(b.toString().replace(/\r\n/g,'\n'));return crypto.createHash('sha256').update(b).digest('hex')}
 function storage(s){return s.replace(/(?<![\w.$])localStorage\b(?!\s*:)/g,'window.__ytStorage').replaceAll('window.localStorage','window.__ytStorage').replaceAll('window["localStorage"]','window.__ytStorage')}
+// 构建时嵌入 JigsawCards 连接器。广告请求异常与正常关闭未获奖分开处理。
+async function showJigsawRewarded(done){
+ let earned=false;
+ try{
+  earned=(await window.__ytPlayables.ads.showRewarded("jigsaw"))===true;
+ }catch(error){
+  // 复用游戏内通知及其去重逻辑。提示异常也不能阻塞原失败回调。
+  try{window.__ytJigsaw.rewardedAdsManager.onRewardedError(error)}
+  catch(noticeError){console.warn('[JigsawCards] 激励广告提示失败',noticeError)}
+ }
+ done(earned);
+}
 // JigsawCards 的原包为压缩脚本。用相邻声明限定替换区间，兼容源文件的两种换行。
 function disableJigsawSocial(game,patch){
  function replaceBlock(start,end,replacement){
@@ -61,6 +73,8 @@ function build(id,zip=false){if(!GAMES.includes(id))throw Error('未知游戏');
   if(invite?.length!==1||!markers.every(key=>invite[0].includes(key)))throw Error('大地图邀请实现已变化');
   game=R(game,invite[0],'','移除大地图邀请及分享回调',1);
   if(/\bInviteIcon\b/.test(game))throw Error('大地图邀请仍有引用');
+  // 只改原激励报错的文案，保留游戏原有的通知队列、显示时长及关闭行为。
+  game=R(game,'cleverapps.notification.create(`AdError.${a}`)','cleverapps.notification.create("Ads are not available right now, please try again late")','统一激励广告失败提示',1);
   fs.writeFileSync(gameFile,disableJigsawSocial(game,patch));
   patch('game-v1.501.2-5bfc161d40.js','const cleverapps={config:document.ccConfig||cc.game.config};','const cleverapps={config:document.ccConfig||cc.game.config};window.__ytJigsaw=cleverapps;','提供原场景只读就绪观察入口');
   patch('game-v1.501.2-5bfc161d40.js','cc.game.run(function(){cleverapps.onStart()});','window.__ytJigsawState=function(){return {game:Game.currentGame,component:cleverapps.Scenes.GetSceneComponent(JigSolitaireSceneComponent)}};cc.game.run(function(){cleverapps.onStart()});','提供原拼图只读操作取证入口');
@@ -69,7 +83,7 @@ function build(id,zip=false){if(!GAMES.includes(id))throw Error('未知游戏');
   html=html.replace(/<script\b([^>]*\bsrc=["'][^"']+["'][^>]*)><\/script>/g,(tag,attrs)=>attrs.includes('yt-bridge')||attrs.includes('game_api')?tag:'<script type="application/x-yt-delayed" '+attrs+'></script>');
   html=R(html,'</body>','<script>__ytCloudReady.then(async function(){for(var old of document.querySelectorAll("script[type=\\"application/x-yt-delayed\\"]")){await new Promise(function(resolve,reject){var s=document.createElement("script");for(var a of old.attributes)if(a.name!=="type")s.setAttribute(a.name,a.value);s.onload=resolve;s.onerror=reject;document.body.appendChild(s)})}});</script></body>','依次载入原引擎/连接器',1);
   patch('cleverapps/res/cocoslib-3_17_2-bf2d2f56e0.js','k.localStorage=m.localStorage','k.localStorage=window.__ytStorage','引擎全局别名存储');
-  patch('connector-v1.501.2-4b8cd52917.js','showRewardedVideoCallback:function(a){connector._adsManager.showRewarded(b=>{a(b===connector.CODE_SUCCEED)})}','showRewardedVideoCallback:function(a){window.__ytPlayables.ads.showRewarded("jigsaw").then(a,()=>a(false))}','连接器激励只走 YouTube');
+  patch('connector-v1.501.2-4b8cd52917.js','showRewardedVideoCallback:function(a){connector._adsManager.showRewarded(b=>{a(b===connector.CODE_SUCCEED)})}','showRewardedVideoCallback:'+showJigsawRewarded.toString(),'连接器激励只走 YouTube');
   patch('connector-v1.501.2-4b8cd52917.js','showInterstitialCallback:function(a){connector._adsManager.showInterstitial(b=>{a(b===connector.CODE_SUCCEED)})}','showInterstitialCallback:function(a){window.__ytPlayables.ads.showInterstitial().then(a,()=>a(false))}','连接器插屏只走 YouTube');
   patch('connector-v1.501.2-4b8cd52917.js','connector.synchronizer=new Synchronizer;connector.initialize();','connector.synchronizer=new Synchronizer;window.__ytJigsawConnector=connector;connector.initialize();','保留原连接器诊断入口');
  }

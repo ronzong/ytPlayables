@@ -154,7 +154,7 @@ node tools/build-growintothesun-yt.cjs --zip
 ## 第四批 FB 游戏转换
 
 - HarvestIO：HTTPS 8019，双击 `start-HarvestIO-yt.bat`。
-- JigsawCards：HTTPS 8020，双击 `start-JigsawCards-yt.bat`。
+- JigsawCards：HTTPS 8020，双击 `start-JigsawCards-yt.bat`。运行 `node tools/verify-jigsawcards-social.cjs` 检查社交入口及激励广告失败提示与重试。
 - LumberjackForestEmpire：HTTPS 8021，双击 `start-LumberjackForestEmpire-yt.bat`。
 - Mecha：HTTPS 8022，双击 `start-Mecha-yt.bat`。
 - MJBeautySalon：HTTPS 8023，双击 `start-MJBeautySalon-yt.bat`。

@@ -79,6 +79,9 @@
   `onPause` + `onResume` / `loadData` + `saveData`。
 - 推荐：`getLanguage` / `sendScore`（必须整数）/ `openYTContent` / `health.logError|logWarning` /
   `ads.requestInterstitialAd` / `ads.requestRewardedAd`（只有 resolve(true) 才发奖）。
+- **激励广告失败提示**：无填充、接口不可用、同步抛错或异步拒绝时，显示一次
+  `Ads are not available right now, please try again late`。先检查游戏和适配层已有的失败提示，能复用就复用，避免同一次失败弹两次。
+  失败不发奖，原失败回调须正常结束并允许重试。正常关闭未获奖（resolve(false)）、成功发奖和插屏不触发此提示。
 
 ### 4.2 暂停 / 恢复（认证三条）
 
@@ -122,7 +125,7 @@
 | `tools/verify-fb-second-yt.cjs <游戏名>` | 第二批官方套件真实输入、云档刷新与广告分支验收 |
 | `tools/verify-fb-third-yt.cjs <游戏名>` | 第三批官方套件真实输入、云档刷新、广告分支和同源子画布暂停验收 |
 | `tools/verify-fb-fourth-yt.cjs <游戏名>` | 第四批真实操作、云档刷新、广告分支；MJBeautySalon 支持 `--layout` 四种视口检查 |
-| `tools/verify-jigsawcards-social.cjs` | JigsawCards 本地关卡回归，检查原平台登录、分享、邀请、评分和第 26 关开局 |
+| `tools/verify-jigsawcards-social.cjs` | JigsawCards 本地关卡回归，检查原平台登录、分享、邀请、评分、第 26 关开局及激励广告失败提示与重试 |
 | `tools/repack-unity-data.py` | Unity 数据包重组；保留全部条目，支持已授权的 RGBA4444 压缩 |
 | `tools/build-dominators-candidate.cjs` | 历史候选命令兼容入口；已统一生成 Dominators 正式压缩版 |
 | `tools/gen-certs.cjs` | 生成本地 https 自签证书（首次跑一次） |

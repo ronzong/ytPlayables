@@ -92,6 +92,36 @@ async function check(page, level) {
   }
 }
 
+// 单独断开 SDK 脚本，走运行时真实的接口不可用分支。只记录通知，不模拟 SDK 事件或广告结果。
+async function checkRewardFailure(page) {
+  const text = 'Ads are not available right now, please try again late';
+  await page.send('Network.setBlockedURLs', {urls:['https://www.youtube.com/game_api/v1*']});
+  await page.send('Page.addScriptToEvaluateOnNewDocument', {source:'(' + startLevel.toString() + ')(26)'});
+  await page.navigate(url);
+  await page.waitFor('window.__ytJigsaw?.environment?.isMainScene() && __ytJigsaw.allInitialized && !window.ytgame', {timeoutMs:50000});
+  await sleep(2500);
+  await page.eval(`(()=>{
+    const j=__ytJigsaw, original=j.notification.create;
+    window.__noticeTest={messages:[],results:[]};
+    j.notification.create=function(msg,...args){
+      __noticeTest.messages.push(msg);
+      return original.call(this,msg,...args);
+    };
+  })()`);
+  for (const attempt of [1,2]) {
+    await page.eval(`__ytJigsaw.rewardedAdsManager.playRewarded(undefined,
+      ()=>__noticeTest.results.push(true),()=>__noticeTest.results.push(false))`);
+    await page.waitFor('__ytJigsaw.notification.current?.msg === ' + JSON.stringify(text), {timeoutMs:5000});
+    await sleep(500);
+    await page.screenshot(path.join(out, 'ad-failure-' + attempt + '.png'));
+    await page.waitFor('!__ytJigsaw.notification.current && !__ytJigsaw.rewardedAdsManager.adIsRunning()', {timeoutMs:10000});
+    assert.deepEqual(await page.eval('__noticeTest'), {
+      messages: Array(attempt).fill(text), results: Array(attempt).fill(false)
+    });
+  }
+  console.log('PASS 激励接口不可用及重试，每次提示一次且不发奖');
+}
+
 (async()=>{
   let info, page;
   try {
@@ -101,6 +131,7 @@ async function check(page, level) {
     await page.enableCollect();
     await page.send('Emulation.setDeviceMetricsOverride',{width:1280,height:520,deviceScaleFactor:1,mobile:false});
     for (const level of levels) await check(page, level);
+    await checkRewardFailure(page);
   } finally {
     page?.close();
     chrome.kill(info?.proc);

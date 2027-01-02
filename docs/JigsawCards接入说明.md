@@ -10,7 +10,14 @@
 - 官方 SDK 是首个同步 script；firstFrameReady 来自加载首帧，gameReady 来自实际就绪。统一冻结 RAF、定时器、输入、网络与音频，屏蔽网页 visibility 恢复通路。
 - 在 Playables 的 localStorage/indexedDB 为 null 环境运行，先 loadData 成功再 saveData；不使用原平台账号、第三方广告或外部统计服务。
 
-## 禁用原平台社交功能（2026-12-31，当前版本）
+## 激励广告失败提示（2027-01-02）
+
+- `tools/lib/build-fb-fourth.cjs` 在 JigsawCards 分支各匹配一次连接器的 `showRewardedVideoCallback` 和主脚本原有的 `AdError` 通知。无填充、接口不可用、同步抛错或 Promise 拒绝时，调用原有 `RewardedAdsManager.onRewardedError`，由游戏通知队列显示一次 `Ads are not available right now, please try again late`。提示异常也会执行原失败回调。回滚方式为还原这两处构建替换并重建。
+- 只有严格返回 true 才发奖。正常关闭未获奖时返回 false，不显示请求失败提示。插屏逻辑不变。
+- 运行下方 HTTPS 服务后执行 `node tools/verify-jigsawcards-social.cjs`。五个关卡回归通过，随后独立页面阻断 SDK 脚本，验证接口不可用时连续两次请求均可结束，每次只提示一次且不发奖。截图在 `tools/state/jigsaw-social/ad-failure-1.png` 和 `ad-failure-2.png`。无填充拒绝、空拒绝和同步异常另做隔离测试，未复现线上广告库存不足。
+- 官方套件内授奖、正常关闭未获奖、拖拽、云档刷新均通过。本地暂停 9/9。并发无头预检启动 13.944 秒，单独复测 MUST 6/6、初始包 7.96 MiB、启动 3.91 秒，未触发 sendScore。ZIP 的 1,955 个文件均与构建目录一致。
+
+## 禁用原平台社交功能（2026-12-31）
 
 仅移除地图 Invite 后，第 26 关起仍会触发原平台每 7 天一次的 `checkConnection`。它会打开登录窗口，加载缺失的 `sign_in_window` 图集和 JSON，随后显示 Error / Reload。此问题与 YouTube 云档无关。
 
